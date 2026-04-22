@@ -957,28 +957,13 @@ class _BottomControls extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // ── Seek / progress bar ──────────────────────────────────────────────
+        // ── Seek bar (custom Slider — works on iOS & Android) ────────────────
         if (ctrl != null && ctrl.value.isInitialized)
-          // GestureDetector with opaque behaviour absorbs taps on the seek
-          // bar so they don't bubble up to the overlay's hide-detector.
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {}, // absorb tap — VideoProgressIndicator handles seek
-            child: VideoProgressIndicator(
-              ctrl,
-              allowScrubbing: true,
-              colors: const VideoProgressColors(
-                playedColor: AppColors.primary,
-                backgroundColor: Colors.white24,
-                bufferedColor: Colors.white38,
-              ),
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            ),
-          ),
+          _SeekBar(controller: ctrl),
 
         // ── Action buttons ───────────────────────────────────────────────────
         Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, safeBottom + 8),
+          padding: EdgeInsets.fromLTRB(16, 4, 16, safeBottom + 8),
           child: Row(
             children: [
               _ControlBtn(icon: Icons.download_outlined, label: 'Tải xuống'),
@@ -993,6 +978,75 @@ class _BottomControls extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+// ─── Custom seek bar ──────────────────────────────────────────────────────────
+//
+// Replaces VideoProgressIndicator + outer GestureDetector(onTap: () {}) which
+// caused a gesture-arena conflict on iOS: the TapGestureRecognizer held the
+// gesture long enough to starve the inner HorizontalDragGestureRecognizer.
+// Flutter's Slider handles horizontal drags natively on both platforms.
+
+class _SeekBar extends StatefulWidget {
+  final VideoPlayerController controller;
+  const _SeekBar({required this.controller});
+
+  @override
+  State<_SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends State<_SeekBar> {
+  bool _dragging = false;
+  double _dragValue = 0;
+  bool _wasPlaying = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: widget.controller,
+      builder: (context, value, _) {
+        final duration = value.duration.inMilliseconds.toDouble();
+        if (duration <= 0) return const SizedBox(height: 28);
+
+        final position = _dragging
+            ? _dragValue
+            : value.position.inMilliseconds.toDouble().clamp(0.0, duration);
+
+        return SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: AppColors.primary,
+            inactiveTrackColor: Colors.white24,
+            thumbColor: AppColors.primary,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+            overlayShape: SliderComponentShape.noOverlay,
+            trackHeight: 2.5,
+          ),
+          child: SizedBox(
+            height: 28,
+            child: Slider(
+              value: position,
+              min: 0,
+              max: duration,
+              onChangeStart: (v) {
+                _wasPlaying = widget.controller.value.isPlaying;
+                if (_wasPlaying) widget.controller.pause();
+                setState(() {
+                  _dragging = true;
+                  _dragValue = v;
+                });
+              },
+              onChanged: (v) => setState(() => _dragValue = v),
+              onChangeEnd: (v) {
+                widget.controller.seekTo(Duration(milliseconds: v.round()));
+                if (_wasPlaying) widget.controller.play();
+                setState(() => _dragging = false);
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 }
