@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:okshort/core/api/api_client.dart';
 import 'package:okshort/core/models/liked_movie_entry.dart';
 import 'package:okshort/core/services/recently_watched_service.dart';
+import 'package:okshort/core/widgets/no_internet_banner.dart';
 import 'package:okshort/core/theme/app_colors.dart';
 import 'package:okshort/core/theme/app_theme.dart';
 import 'package:okshort/features/auth/bloc/auth_bloc.dart';
@@ -43,11 +44,13 @@ class ShortMaxApp extends StatelessWidget {
             create: (_) => WatchlistCubit()..load(),
           ),
         ],
-        child: MaterialApp(
-          title: 'ShortMax',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.dark,
-          home: const _MainShell(),
+        child: NoInternetBanner(
+          child: MaterialApp(
+            title: 'ShortMax',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.dark,
+            home: const _MainShell(),
+          ),
         ),
       ),
     );
